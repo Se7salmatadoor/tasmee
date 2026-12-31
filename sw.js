@@ -1,6 +1,12 @@
-const CACHE = 'tasmee-v33';
+const CACHE = 'tasmee-v34';
 const SHELL = ['./', './index.html', './app.js', './qcore.js', './prayer.js', './manifest.json', './icon-192.png', './icon-512.png',
-  './demo-mistake.mp3', './demo-clean.mp3', './data/index.json', './data/pages.json', './data/warsh/index.json', './data/warsh/pages.json', './fonts/amiri-quran.woff2', './fonts/kfgqpc-warsh.ttf'];
+  './demo-mistake.mp3', './demo-clean.mp3', './data/index.json', './data/pages.json', './fonts/amiri-quran.woff2',
+  './data/warsh/index.json', './data/warsh/pages.json', './fonts/kfgqpc-warsh.ttf',
+  './data/qalun/index.json', './data/qalun/pages.json', './fonts/kfgqpc-qalun.ttf',
+  './data/shubah/index.json', './data/shubah/pages.json', './fonts/kfgqpc-shubah.ttf',
+  './data/susi/index.json', './data/susi/pages.json', './fonts/kfgqpc-susi.ttf',
+  './data/duri/index.json', './data/duri/pages.json', './fonts/kfgqpc-duri.ttf',
+  './data/bazzi/index.json', './data/bazzi/pages.json', './fonts/kfgqpc-bazzi.ttf'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

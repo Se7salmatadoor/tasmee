@@ -93,13 +93,23 @@ let today = loadJSON(K_DAY, { date: '', count: 0 });
 let reciter = loadJSON(K_REC, 'Husary_128kbps');
 let last = loadJSON(K_LAST, null);
 const RIWAYAT_UI = [
-  { id: 'hafs', name: 'حفص عن عاصم', note: 'المتاحة في مصر والمشرق — التسميع والتفسير والصوت' },
-  { id: 'warsh', name: 'ورش عن نافع', note: 'المتاحة في المغرب العربي — قراءة فقط حاليًا' },
+  { id: 'hafs', name: 'حفص عن عاصم', note: 'مصر والمشرق — التسميع والتفسير والصوت' },
+  { id: 'warsh', name: 'ورش عن نافع', note: 'المغرب العربي — قراءة فقط' },
+  { id: 'qalun', name: 'قالون عن نافع', note: 'ليبيا وتونس — قراءة فقط' },
+  { id: 'shubah', name: 'شعبة عن عاصم', note: 'الراوية التانية لعاصم — قراءة فقط' },
+  { id: 'susi', name: 'السوسي عن أبي عمرو', note: 'قراءة فقط' },
+  { id: 'duri', name: 'الدوري عن أبي عمرو', note: 'السودان وغرب أفريقيا — قراءة فقط' },
+  { id: 'bazzi', name: 'البزي عن ابن كثير', note: 'قراءة فقط' },
 ];
 state.riwayah = loadJSON(K_RIW, 'hafs');
-const srcBase = () => state.riwayah === 'warsh' ? 'data/warsh/' : 'data/';
-const pKey = (n, i) => (state.riwayah === 'warsh' ? 'w:' : '') + n + ':' + (i + 1);
-const pPrefix = (n) => (state.riwayah === 'warsh' ? 'w:' : '') + n + ':';
+if (!RIWAYAT_UI.some(r => r.id === state.riwayah)) state.riwayah = 'hafs';
+const isHafs = () => state.riwayah === 'hafs';
+const srcBase = () => isHafs() ? 'data/' : 'data/' + state.riwayah + '/';
+const rPrefix = () => isHafs() ? '' : (state.riwayah === 'warsh' ? 'w:' : state.riwayah + ':');
+const pKey = (n, i) => rPrefix() + n + ':' + (i + 1);
+const pPrefix = (n) => rPrefix() + n + ':';
+const pageCount = () => (state.pages && state.pages.length) || 604;
+const MARKER_RE = /[\s\u00a0]+(?:[\u06dd\u06de][\u0660-\u0669\u06f0-\u06f9]*|[\uFC00-\uFDFF])\s*$/;
 state.page = loadJSON('tasmee.page.v1', 1);
 
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -209,7 +219,7 @@ function renderResume() {
 function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'practice'; if (el.mushaf) el.mushaf.hidden = v !== 'mushaf'; if (el.prayer) el.prayer.hidden = v !== 'prayer'; window.scrollTo(0, 0); }
 
 async function openPractice(n, idx) {
-  if (state.riwayah === 'warsh') {
+  if (!isHafs()) {
     toast('التسميع بالصوت برواية حفص فقط', 3500);
     await loadSurah(n);
     openMushaf(pageOfAyah(n, 0));
@@ -519,17 +529,17 @@ async function openMushaf(page) {
   renderMushafPage(page || state.page || 1);
 }
 async function renderMushafPage(p) {
-  p = Math.max(1, Math.min(604, p));
+  p = Math.max(1, Math.min(pageCount(), p));
   state.page = p; saveJSON('tasmee.page.v1', p);
   const entries = state.pages[p - 1] || [];
   const juz = entries.length ? entries[0][2] : 1;
   state.juzBase = 'الجزء ' + ar(juz) + ' · صفحة ' + ar(p);
   el.mJuz.classList.remove('flash');
   el.mJuz.textContent = state.juzBase;
-  el.mPos.textContent = ar(p) + ' / ٦٠٤';
-  el.mPrev.disabled = p <= 1; el.mNext.disabled = p >= 604;
-  el.mPrev.style.opacity = p <= 1 ? .4 : 1; el.mNext.style.opacity = p >= 604 ? .4 : 1;
-  el.mushaf.classList.toggle('r-warsh', state.riwayah === 'warsh');
+  el.mPos.textContent = ar(p) + ' / ' + ar(pageCount());
+  el.mPrev.disabled = p <= 1; el.mNext.disabled = p >= pageCount();
+  el.mPrev.style.opacity = p <= 1 ? .4 : 1; el.mNext.style.opacity = p >= pageCount() ? .4 : 1;
+  for (const r of RIWAYAT_UI) el.mushaf.classList.toggle('r-' + r.id, state.riwayah === r.id);
   const needed = [...new Set(entries.map(e => e[0]))];
   await Promise.all(needed.map(n => loadSurah(n).catch(() => {})));
   let html = '', curS = 0;
@@ -538,18 +548,20 @@ async function renderMushafPage(p) {
       curS = sn;
       const meta = surahMeta(sn);
       html += '<div class="m-surah">سورة ' + (meta ? meta.name : '') + '</div>';
-      if (sn !== 1 && sn !== 9) {
-        const bsm = BASMALA;
-        if (bsm) html += '<div class="m-basmala">' + bsm + '</div>';
+      if (sn !== 9) {
+        // some riwayat count the basmala as the first ayah of al-Fatiha; only add the
+        // separate basmala line where the text does not already start with it
+        const first = ((state.surahs[state.riwayah + ':' + sn] || [])[0] || []).join(' ').slice(0, 24);
+        const hasIt = /بِ[\u0652\u06e1]?س[\u0652\u06e1]?م/.test(first);
+        if (!hasIt) html += '<div class="m-basmala">' + BASMALA + '</div>';
       }
     }
     const words = (state.surahs[state.riwayah + ':' + sn] || [])[ay - 1] || [];
     let txt = words.join(' ');
-    // the KFGQPC packages carry their own end-of-ayah glyph + digits; it renders as a
-    // blank ornament in the Warsh font, so drop it and draw our readable numbered medallion
-    if (state.riwayah === 'warsh') {
-      txt = txt.replace(/[\s\u00a0]*[\u06dd\u06de][\u0660-\u0669\u06f0-\u06f9]*\s*$/, '').trim();
-    }
+    // every KFGQPC package carries its own end-of-ayah marker (a glyph plus the number,
+    // or a presentation-form character for al-Duri); it draws as a blank ornament in
+    // these fonts, so drop it and draw our readable numbered medallion instead
+    if (!isHafs()) txt = txt.replace(MARKER_RE, '').trim();
     const num = ' <span class="m-num">' + ar(ay) + '</span>';
     html += '<span class="m-ay" data-s="' + sn + '" data-a="' + ay + '">' + txt + num + '</span> ';
   }
@@ -590,9 +602,10 @@ function stripTags(h) {
 
 async function openReadSheet(n, i) {
   const words = (state.surahs[state.riwayah + ':' + n] || [])[i] || [];
-  if (state.riwayah === 'warsh') {
+  if (!isHafs()) {
+    const rn = (RIWAYAT_UI.find(r => r.id === state.riwayah) || {}).name || '';
     el.readSheetBody.innerHTML = '<div class="rsAyah">' + words.join(' ') + '</div>' +
-      '<div class="heard" style="text-align:center">رواية ورش عن نافع — قراءة فقط. التفسير والتسميع والصوت متاحة حاليًا برواية حفص.</div>';
+      '<div class="heard" style="text-align:center">رواية ' + rn + ' — قراءة فقط. التفسير والتسميع والصوت متاحة حاليًا برواية حفص.</div>';
     el.readSheet.style.display = 'flex';
     return;
   }
@@ -712,20 +725,21 @@ function renderMethodList() {
 
 /* ---------- riwayat ---------- */
 const RIWAYAT = [
-  ['حفص عن عاصم', 'أشهر رواية في مصر والشام ومصر والمشرق ومعظم المصاحف المطبوعة اليوم. وهي اللي التطبيق بيقرأ بيها.'],
-  ['شعبة عن عاصم', 'الراوية التانية للإمام عاصم، قريبة من حفص في الأصول وب تختلف في بعض الكلمات.'],
-  ['ورش عن نافع', 'رواية أهل المغرب العربي (المغرب والجزائر وتونس وليبيا) وأجزاء من غرب أفريقيا.'],
-  ['قالون عن نافع', 'الراوية التانية لنافع، مشهورة في ليبيا وتونس.'],
-  ['الدوري عن أبي عمرو', 'من روايات الإمام أبي عمرو البصري، مشهورة في السودان وأجزاء من غرب أفريقيا.'],
-  ['السوسي عن أبي عمرو', 'الراوية التانية لأبي عمرو.'],
-  ['هشام وابن ذكوان عن ابن عامر', 'رواية أهل الشام.'],
-  ['خلف وخلاد عن حمزة', 'من روايات الإمام حمزة.'],
-  ['أبو الحارث والدوري عن الكسائي', 'من روايات الإمام الكسائي.'],
+  ['حفص عن عاصم', 'أشهر رواية في مصر والمشرق ومعظم المصاحف المطبوعة اليوم. متاحة في التطبيق بالتسميع والتفسير والصوت.', 1],
+  ['ورش عن نافع', 'رواية أهل المغرب العربي (المغرب والجزائر وتونس وليبيا) وأجزاء من غرب أفريقيا. متاحة للقراءة.', 1],
+  ['قالون عن نافع', 'الراوية التانية لنافع، مشهورة في ليبيا وتونس. متاحة للقراءة.', 1],
+  ['شعبة عن عاصم', 'الراوية التانية للإمام عاصم، تختلف عن حفص في بعض الكلمات. متاحة للقراءة.', 1],
+  ['السوسي عن أبي عمرو', 'الراوية التانية لأبي عمرو البصري. متاحة للقراءة.', 1],
+  ['الدوري عن أبي عمرو', 'مشهورة في السودان وأجزاء من غرب أفريقيا. متاحة للقراءة.', 1],
+  ['البزي عن ابن كثير', 'رواية أهل مكة. متاحة للقراءة.', 1],
+  ['هشام وابن ذكوان عن ابن عامر', 'رواية أهل الشام. لسه مش متاحة في التطبيق.', 0],
+  ['خلف وخلاد عن حمزة', 'من روايات الإمام حمزة. لسه مش متاحة في التطبيق.', 0],
+  ['أبو الحارث والدوري عن الكسائي', 'من روايات الإمام الكسائي. لسه مش متاحة في التطبيق.', 0],
 ];
 function renderRiwayat() {
-  el.riwayatList.innerHTML = RIWAYAT.map(([n, d], i) =>
-    '<div style="background:' + (i === 0 ? '#eef3ee' : '#faf7ef') + ';border:1px solid ' + (i === 0 ? '#0b3b2e' : '#eee6d3') + ';border-radius:12px;padding:10px 12px">' +
-    '<div style="font-size:14.5px;font-weight:700;color:#0b3b2e">' + n + (i === 0 ? ' ✓' : '') + '</div>' +
+  el.riwayatList.innerHTML = RIWAYAT.map(([n, d, ok]) =>
+    '<div style="background:' + (ok ? '#eef3ee' : '#faf7ef') + ';border:1px solid ' + (ok ? '#0b3b2e' : '#eee6d3') + ';border-radius:12px;padding:10px 12px">' +
+    '<div style="font-size:14.5px;font-weight:700;color:#0b3b2e">' + n + (ok ? ' ✓' : '') + '</div>' +
     '<div style="font-size:13px;line-height:1.9;color:#4b5563;margin-top:3px">' + d + '</div></div>').join('');
 }
 
