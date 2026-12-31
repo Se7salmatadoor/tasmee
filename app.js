@@ -60,7 +60,7 @@ const RECITERS = [
   { id: 'mahmoud_ali_al_banna_32kbps', name: 'محمود علي البنا', base: 'https://everyayah.com/data/mahmoud_ali_al_banna_32kbps/' }
 ];
 
-const K_PROG = 'tasmee.progress.v2', K_DAY = 'tasmee.today.v2', K_REC = 'tasmee.reciter.v1', K_LAST = 'tasmee.last.v1', K_PLACE = 'tasmee.place.v1';
+const K_PROG = 'tasmee.progress.v2', K_DAY = 'tasmee.today.v2', K_REC = 'tasmee.reciter.v1', K_LAST = 'tasmee.last.v1', K_PLACE = 'tasmee.place.v1', K_RIW = 'tasmee.riwayah.v1';
 
 const $ = (s) => document.querySelector(s);
 const el = {
@@ -72,7 +72,7 @@ const el = {
   pSurah: $('#pSurah'), pCount: $('#pCount'), pBar: $('#pBar'), ayahText: $('#ayahText'),
   listenBtn: $('#listenBtn'), retryBtn: $('#retryBtn'), resultSlot: $('#resultSlot'),
   micBtn: $('#micBtn'), micHint: $('#micHint'), noticeHome: $('#noticeHome'), noticePractice: $('#noticePractice'),
-  mushaf: $('#mushaf'), mContent: $('#mContent'), mJuz: $('#mJuz'), mBack: $('#mBack'), mGo: $('#mGo'),
+  mushaf: $('#mushaf'), noticeMushaf: $('#noticeMushaf'), mContent: $('#mContent'), mJuz: $('#mJuz'), mBack: $('#mBack'), mGo: $('#mGo'),
   mPrev: $('#mPrev'), mNext: $('#mNext'), mPos: $('#mPos'), mTapL: $('#mTapL'), mTapR: $('#mTapR'), mTapC: $('#mTapC'), mFrame: $('#mFrame'),
   readSheet: $('#readSheet'), readSheetBody: $('#readSheetBody'), readSheetClose: $('#readSheetClose'),
   practiceBook: $('#practiceBook'), riwayatBtn: $('#riwayatBtn'), riwayatSheet: $('#riwayatSheet'),
@@ -92,6 +92,14 @@ let progress = loadJSON(K_PROG, {});
 let today = loadJSON(K_DAY, { date: '', count: 0 });
 let reciter = loadJSON(K_REC, 'Husary_128kbps');
 let last = loadJSON(K_LAST, null);
+const RIWAYAT_UI = [
+  { id: 'hafs', name: 'حفص عن عاصم', note: 'المتاحة في مصر والمشرق — التسميع والتفسير والصوت' },
+  { id: 'warsh', name: 'ورش عن نافع', note: 'المتاحة في المغرب العربي — قراءة فقط حاليًا' },
+];
+state.riwayah = loadJSON(K_RIW, 'hafs');
+const srcBase = () => state.riwayah === 'warsh' ? 'data/warsh/' : 'data/';
+const pKey = (n, i) => (state.riwayah === 'warsh' ? 'w:' : '') + n + ':' + (i + 1);
+const pPrefix = (n) => (state.riwayah === 'warsh' ? 'w:' : '') + n + ':';
 state.page = loadJSON('tasmee.page.v1', 1);
 
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -130,28 +138,32 @@ async function loadModel() {
 
 /* ---------- data ---------- */
 async function loadIndex() {
-  if (state.index.length) return;
-  const r = await fetch('data/index.json');
+  if (state.indexBy && state.indexBy[state.riwayah]) { state.index = state.indexBy[state.riwayah]; return; }
+  state.indexBy = state.indexBy || {};
+  const r = await fetch(srcBase() + 'index.json');
   state.index = await r.json();
+  state.indexBy[state.riwayah] = state.index;
 }
 async function loadSurah(n) {
-  if (state.surahs[n]) return state.surahs[n];
-  const r = await fetch('data/' + n + '.json');
+  const ck = state.riwayah + ':' + n;
+  if (state.surahs[ck]) return state.surahs[ck];
+  const r = await fetch(srcBase() + n + '.json');
   const d = await r.json();
-  state.surahs[n] = d.w;
-  state.meta[n] = d.m;
+  state.surahs[ck] = d.w;
+  state.meta[ck] = d.m;
   return d.w;
 }
 const surahMeta = (n) => state.index.find(s => s.n === n);
-const ayahsOf = (n) => state.surahs[n] || [];
-const wordsOf = (n, i) => (state.surahs[n] || [])[i] || [];
+const ayahsOf = (n) => state.surahs[state.riwayah + ':' + n] || [];
+const wordsOf = (n, i) => (state.surahs[state.riwayah + ':' + n] || [])[i] || [];
 const reciterObj = () => RECITERS.find(r => r.id === reciter) || RECITERS.find(r => r.id === 'Husary_128kbps') || RECITERS[0];
 const audioUrl = (n, i) => reciterObj().base + pad3(n) + pad3(i + 1) + '.mp3';
 
 /* ---------- home ---------- */
 function passed(n) {
   let c = 0;
-  for (const k in progress) if (k.startsWith(n + ':') && progress[k].state === 'clean') c++;
+  const pre = pPrefix(n);
+  for (const k in progress) if (k.startsWith(pre) && progress[k].state === 'clean') c++;
   return c;
 }
 function renderHome() {
@@ -182,11 +194,11 @@ function renderHome() {
 }
 function nextIndex(n) {
   const total = surahMeta(n) ? surahMeta(n).ayahs : 0;
-  for (let i = 0; i < total; i++) if ((progress[n + ':' + (i + 1)] || {}).state !== 'clean') return i;
+  for (let i = 0; i < total; i++) if ((progress[pKey(n, i)] || {}).state !== 'clean') return i;
   return 0;
 }
 function renderResume() {
-  if (!last || !surahMeta(last.s)) { el.resumeBtn.hidden = true; return; }
+  if (!last || !surahMeta(last.s) || (last.r && last.r !== state.riwayah)) { el.resumeBtn.hidden = true; return; }
   const m = surahMeta(last.s);
   el.resumeBtn.hidden = false;
   el.resumeBtn.innerHTML = '<span><b>كمّل من حيث وقفت</b><span>' + m.name + ' · آية ' + ar(last.i + 1) + '</span></span><span class="arrow">←</span>';
@@ -197,6 +209,12 @@ function renderResume() {
 function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'practice'; if (el.mushaf) el.mushaf.hidden = v !== 'mushaf'; if (el.prayer) el.prayer.hidden = v !== 'prayer'; window.scrollTo(0, 0); }
 
 async function openPractice(n, idx) {
+  if (state.riwayah === 'warsh') {
+    toast('التسميع بالصوت متاح برواية حفص حاليًا — فتحنالك المصحف بورش.');
+    await loadSurah(n);
+    openMushaf(pageOfAyah(n, 0));
+    return;
+  }
   show('practice');
   el.pSurah.textContent = surahMeta(n) ? surahMeta(n).name : '';
   el.pCount.textContent = 'بنحمّل السورة…';
@@ -229,7 +247,7 @@ function renderAyah() {
     el.ayahText.appendChild(document.createTextNode(' '));
   });
   setMicIdle();
-  last = { s: n, i }; saveJSON(K_LAST, last);
+  last = { s: n, i, r: state.riwayah }; saveJSON(K_LAST, last);
   prefetchAhead(n, i);
 }
 function prefetchAhead(n, i) {
@@ -325,7 +343,7 @@ async function analyze(pcm) {
     else if (w.status === 'close') close.push({ i: k, w, ref: words[k] });
   });
   const clean = !!hypRaw && bad.length === 0 && close.length === 0;
-  const pk = n + ':' + (i + 1);
+  const pk = pKey(n, i);
   const prev = progress[pk];
   progress[pk] = { state: (clean || (prev && prev.state === 'clean')) ? 'clean' : 'review', ts: Date.now() };
   saveJSON(K_PROG, progress);
@@ -425,6 +443,29 @@ async function runDemo() {
 }
 
 /* ---------- settings ---------- */
+function renderRiwayah() {
+  const box = document.getElementById('riwayahList');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const r of RIWAYAT_UI) {
+    const on = r.id === state.riwayah;
+    const b = document.createElement('button');
+    b.style.cssText = 'text-align:right;padding:11px 13px;border-radius:13px;border:1px solid ' + (on ? '#0b3b2e' : '#e8e0cd') + ';background:' + (on ? '#eef3ee' : '#fff') + ';font-family:inherit';
+    b.innerHTML = '<div style="font-size:14.5px;font-weight:700;color:#0b3b2e">' + (on ? '✓ ' : '') + r.name + '</div>' +
+      '<div style="font-size:12px;color:#6f7a72;margin-top:2px">' + r.note + '</div>';
+    b.onclick = async () => {
+      if (state.riwayah === r.id) return;
+      state.riwayah = r.id; saveJSON(K_RIW, state.riwayah);
+      state.pages = null;
+      renderRiwayah();
+      await loadIndex();
+      renderHome();
+      toast('اتغيرت الرواية إلى ' + r.name);
+    };
+    box.appendChild(b);
+  }
+}
+
 function renderReciters() {
   const q = norm((document.querySelector('#reciterSearch') || {}).value || '');
   el.reciterList.innerHTML = '';
@@ -450,14 +491,26 @@ function renderReciters() {
 const TAFSIRS = { 14: 'تفسير ابن كثير', 15: 'تفسير الطبري', 90: 'تفسير القرطبي' };
 const BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
+async function warshBasmala() {
+  if (state.wBasmala !== undefined) return state.wBasmala;
+  try {
+    const r = await fetch('data/warsh/1.json');
+    const d = await r.json();
+    state.wBasmala = ((d.w || [])[0] || []).join(' ');
+  } catch { state.wBasmala = ''; }
+  return state.wBasmala;
+}
+
 async function loadPages() {
-  if (state.pages) return state.pages;
-  const r = await fetch('data/pages.json');
+  state.pagesBy = state.pagesBy || {};
+  if (state.pagesBy[state.riwayah]) { state.pages = state.pagesBy[state.riwayah]; return state.pages; }
+  const r = await fetch(srcBase() + 'pages.json');
   state.pages = await r.json();
+  state.pagesBy[state.riwayah] = state.pages;
   return state.pages;
 }
 function pageOfAyah(n, i) {
-  const m = state.meta[n] || [];
+  const m = state.meta[state.riwayah + ':' + n] || [];
   return (m[i] && m[i][0]) ? m[i][0] : 1;
 }
 async function openMushaf(page) {
@@ -474,6 +527,7 @@ async function renderMushafPage(p) {
   el.mPos.textContent = ar(p) + ' / ٦٠٤';
   el.mPrev.disabled = p <= 1; el.mNext.disabled = p >= 604;
   el.mPrev.style.opacity = p <= 1 ? .4 : 1; el.mNext.style.opacity = p >= 604 ? .4 : 1;
+  el.mushaf.classList.toggle('r-warsh', state.riwayah === 'warsh');
   const needed = [...new Set(entries.map(e => e[0]))];
   await Promise.all(needed.map(n => loadSurah(n).catch(() => {})));
   let html = '', curS = 0;
@@ -482,11 +536,14 @@ async function renderMushafPage(p) {
       curS = sn;
       const meta = surahMeta(sn);
       html += '<div class="m-surah">سورة ' + (meta ? meta.name : '') + '</div>';
-      if (sn !== 1 && sn !== 9) html += '<div class="m-basmala">' + BASMALA + '</div>';
+      if (sn !== 1 && sn !== 9) {
+        const bsm = BASMALA;
+        if (bsm) html += '<div class="m-basmala">' + bsm + '</div>';
+      }
     }
-    const words = (state.surahs[sn] || [])[ay - 1] || [];
-    html += '<span class="m-ay" data-s="' + sn + '" data-a="' + ay + '">' + words.join(' ') +
-            ' <span class="m-num">' + ar(ay) + '</span>' + (sajda ? ' <span class="sajda">۩</span>' : '') + ' </span>';
+    const words = (state.surahs[state.riwayah + ':' + sn] || [])[ay - 1] || [];
+    const num = state.riwayah === 'warsh' ? '' : ' <span class="m-num">' + ar(ay) + '</span>';
+    html += '<span class="m-ay" data-s="' + sn + '" data-a="' + ay + '">' + words.join(' ') + num + '</span> ';
   }
   el.mContent.innerHTML = '<div class="m-text" id="mText">' + html + '</div>' +
     '<div class="m-foot"><span class="m-pnum">' + ar(p) + '</span></div>';
@@ -496,7 +553,7 @@ function scheduleFit() {
   requestAnimationFrame(() => {
     fitPage();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitPage());
-    setTimeout(fitPage, 350);
+    [350, 700, 1400].forEach(ms => setTimeout(fitPage, ms));
   });
 }
 function fitPage() {
@@ -523,7 +580,13 @@ function stripTags(h) {
 }
 
 async function openReadSheet(n, i) {
-  const words = state.surahs[n][i];
+  const words = (state.surahs[state.riwayah + ':' + n] || [])[i] || [];
+  if (state.riwayah === 'warsh') {
+    el.readSheetBody.innerHTML = '<div class="rsAyah">' + words.join(' ') + '</div>' +
+      '<div class="heard" style="text-align:center">رواية ورش عن نافع — قراءة فقط. التفسير والتسميع والصوت متاحة حاليًا برواية حفص.</div>';
+    el.readSheet.style.display = 'flex';
+    return;
+  }
   el.readSheetBody.innerHTML =
     '<div class="rsAyah">' + words.join(' ') + ' <span class="aynum">' + ar(i + 1) + '</span></div>' +
     '<div class="rsActs">' +
@@ -724,7 +787,7 @@ el.retryBtn.onclick = () => { el.resultSlot.innerHTML = ''; el.retryBtn.hidden =
 el.searchInput.oninput = renderHome;
 const recSearch = document.querySelector('#reciterSearch');
 if (recSearch) recSearch.oninput = () => renderReciters();
-el.settingsBtn.onclick = () => { const f=document.querySelector('#reciterSearch'); if(f) f.value=''; renderReciters(); el.settings.style.display = 'flex'; };
+el.settingsBtn.onclick = () => { const f=document.querySelector('#reciterSearch'); if(f) f.value=''; renderRiwayah(); renderReciters(); el.settings.style.display = 'flex'; };
 el.settingsClose.onclick = () => { el.settings.style.display = 'none'; };
 el.settings.addEventListener('click', (e) => { if (e.target === el.settings) el.settings.style.display = 'none'; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.rec) state.rec.stop(); });
@@ -732,9 +795,12 @@ window.addEventListener('offline', () => toast('أوفلاين — السور ا
 
 let toastT;
 function toast(msg, ms = 4000) {
-  const box = el.practice.hidden ? el.noticeHome : el.noticePractice;
-  const other = box === el.noticeHome ? el.noticePractice : el.noticeHome;
-  other.hidden = true; box.textContent = msg; box.hidden = false;
+  const all = [el.noticeHome, el.noticePractice, el.noticeMushaf].filter(Boolean);
+  let box = el.noticeHome;
+  if (!el.practice.hidden) box = el.noticePractice;
+  else if (el.mushaf && !el.mushaf.hidden) box = el.noticeMushaf || el.noticePractice;
+  all.forEach(b => { if (b !== box) b.hidden = true; });
+  box.textContent = msg; box.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { box.hidden = true; }, ms);
 }
 

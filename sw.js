@@ -1,6 +1,6 @@
-const CACHE = 'tasmee-v18';
+const CACHE = 'tasmee-v26';
 const SHELL = ['./', './index.html', './app.js', './qcore.js', './prayer.js', './manifest.json', './icon-192.png', './icon-512.png',
-  './demo-mistake.mp3', './demo-clean.mp3', './data/index.json', './data/pages.json', './fonts/amiri-quran.woff2'];
+  './demo-mistake.mp3', './demo-clean.mp3', './data/index.json', './data/pages.json', './data/warsh/index.json', './data/warsh/pages.json', './fonts/amiri-quran.woff2', './fonts/kfgqpc-warsh.ttf'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

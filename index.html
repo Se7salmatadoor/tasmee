@@ -167,12 +167,15 @@
   .rsTafBody{font-size:14.5px;line-height:2;color:#333;max-height:44vh;overflow:auto;white-space:pre-wrap}
   /* ---- mushaf (paged) ---- */
   @font-face{font-family:'AmiriQuran';src:url('fonts/amiri-quran.woff2') format('woff2');font-display:swap}
-  .mushaf{background:#0f2a22;min-height:100dvh;display:flex;flex-direction:column}
+  @font-face{font-family:'KFGQPCWarsh';src:url('fonts/kfgqpc-warsh.ttf') format('truetype');font-display:swap}
+  .mushaf.r-warsh .m-text{font-family:'KFGQPCWarsh',serif;line-height:2.15}
+  .mushaf.r-warsh .m-basmala{font-family:'AmiriQuran',serif;font-size:19px}
+  .mushaf{background:#0f2a22;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
   .m-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 6px;color:#e8e2cf}
   .m-top .icon-btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15)}
   .m-top .icon-btn svg{fill:#e8e2cf}
   .m-juz{flex:1;text-align:center;font-size:13px;letter-spacing:.3px;opacity:.9}
-  .m-page{flex:1;padding:6px 12px 0;display:flex}
+  .m-page{flex:1;min-height:0;padding:6px 12px 0;display:flex}
   .m-frame{
     flex:1;background:linear-gradient(180deg,#fdf8e9,#f7efd9);border-radius:10px;position:relative;
     padding:16px 18px 12px;display:flex;flex-direction:column;
@@ -317,6 +320,8 @@
 <div class="sheet" id="settings" style="position:fixed;inset:0;background:rgba(12,20,16,.45);display:none;z-index:60;align-items:flex-end;justify-content:center">
   <div class="panel" style="background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px 26px;max-height:86vh;overflow:auto">
     <h2 style="margin:2px 0 10px;font-size:18px;color:#0b3b2e">الإعدادات</h2>
+    <h3 style="margin:0 0 8px;font-size:15px;color:#0b3b2e">الرواية</h3>
+    <div id="riwayahList" style="display:grid;gap:8px;margin-bottom:16px"></div>
     <p style="font-size:14px;color:#6f7a72;margin:0 0 8px">القارئ اللي بتسمعه وتقارن بيه <span id="reciterCount" style="color:#8a6d1f"></span></p>
     <input id="reciterSearch" type="search" placeholder="دوّر على قارئ…" style="width:100%;margin-bottom:10px;background:#faf7ef;border:1px solid #e8e0cd;border-radius:12px;padding:11px 13px;font-size:14.5px;font-family:inherit;outline:none">
     <div id="reciterList" style="display:grid;gap:8px"></div>
@@ -366,6 +371,7 @@
       <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
     </button>
   </div>
+  <div class="notice" id="noticeMushaf" hidden style="margin:8px 14px 0"></div>
   <div class="m-page">
     <div class="m-frame" id="mFrame">
       <div class="m-tap l" id="mTapL"></div>
