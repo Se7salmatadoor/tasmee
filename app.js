@@ -542,8 +542,14 @@ async function renderMushafPage(p) {
       }
     }
     const words = (state.surahs[state.riwayah + ':' + sn] || [])[ay - 1] || [];
-    const num = state.riwayah === 'warsh' ? '' : ' <span class="m-num">' + ar(ay) + '</span>';
-    html += '<span class="m-ay" data-s="' + sn + '" data-a="' + ay + '">' + words.join(' ') + num + '</span> ';
+    let txt = words.join(' ');
+    // the KFGQPC packages carry their own end-of-ayah glyph + digits; it renders as a
+    // blank ornament in the Warsh font, so drop it and draw our readable numbered medallion
+    if (state.riwayah === 'warsh') {
+      txt = txt.replace(/[\s\u00a0]*[\u06dd\u06de][\u0660-\u0669\u06f0-\u06f9]*\s*$/, '').trim();
+    }
+    const num = ' <span class="m-num">' + ar(ay) + '</span>';
+    html += '<span class="m-ay" data-s="' + sn + '" data-a="' + ay + '">' + txt + num + '</span> ';
   }
   el.mContent.innerHTML = '<div class="m-text" id="mText">' + html + '</div>' +
     '<div class="m-foot"><span class="m-pnum">' + ar(p) + '</span></div>';
@@ -553,7 +559,7 @@ function scheduleFit() {
   requestAnimationFrame(() => {
     fitPage();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitPage());
-    [350, 700, 1400].forEach(ms => setTimeout(fitPage, ms));
+    [120, 350, 700, 1200, 1800, 2600, 3600].forEach(ms => setTimeout(fitPage, ms));
   });
 }
 function fitPage() {
@@ -566,7 +572,8 @@ function fitPage() {
   void t.offsetHeight;
   while (fs < 34 && fits()) { fs += 0.5; t.style.fontSize = fs + 'px'; }
   while (!fits() && fs > 13) { fs -= 0.5; t.style.fontSize = fs + 'px'; }
-  if (!fits()) t.style.fontSize = Math.max(13, fs - 0.5) + 'px';
+  for (let i = 0; i < 10 && !fits() && fs > 12; i++) { fs -= 0.5; t.style.fontSize = fs + 'px'; }
+  if (!fits()) t.style.fontSize = Math.max(12, fs - 0.5) + 'px';
 }
 
 function turnPage(d) { renderMushafPage((state.page || 1) + d); }
@@ -743,6 +750,16 @@ el.mFrame.addEventListener('touchend', (e) => {
   touchX = null;
 }, { passive: true });
 window.addEventListener('resize', () => { if (!el.mushaf.hidden) fitPage(); });
+// keep the page fitted whenever the frame changes height (toast, banner, address bar, rotation)
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(() => {
+    if (el.mushaf.hidden) return;
+    cancelAnimationFrame(state.__fitRaf);
+    state.__fitRaf = requestAnimationFrame(fitPage);
+  });
+  const pg = document.querySelector('.m-page');
+  if (pg) ro.observe(pg);
+}
 window.addEventListener('keydown', (e) => {
   if (el.mushaf.hidden) return;
   if (e.key === 'ArrowLeft') turnPage(1);
