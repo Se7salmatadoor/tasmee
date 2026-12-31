@@ -72,7 +72,7 @@ const el = {
   pSurah: $('#pSurah'), pCount: $('#pCount'), pBar: $('#pBar'), ayahText: $('#ayahText'),
   listenBtn: $('#listenBtn'), retryBtn: $('#retryBtn'), resultSlot: $('#resultSlot'),
   micBtn: $('#micBtn'), micHint: $('#micHint'), noticeHome: $('#noticeHome'), noticePractice: $('#noticePractice'),
-  mushaf: $('#mushaf'), noticeMushaf: $('#noticeMushaf'), mContent: $('#mContent'), mJuz: $('#mJuz'), mBack: $('#mBack'), mGo: $('#mGo'),
+  mushaf: $('#mushaf'), mContent: $('#mContent'), mJuz: $('#mJuz'), mBack: $('#mBack'), mGo: $('#mGo'),
   mPrev: $('#mPrev'), mNext: $('#mNext'), mPos: $('#mPos'), mTapL: $('#mTapL'), mTapR: $('#mTapR'), mTapC: $('#mTapC'), mFrame: $('#mFrame'),
   readSheet: $('#readSheet'), readSheetBody: $('#readSheetBody'), readSheetClose: $('#readSheetClose'),
   practiceBook: $('#practiceBook'), riwayatBtn: $('#riwayatBtn'), riwayatSheet: $('#riwayatSheet'),
@@ -129,7 +129,7 @@ async function loadModel() {
     });
     state.ready = true;
     el.loadbar.classList.remove('show');
-    toast('النموذج جاهز. اختار سورة وابدأ.');
+    if (el.mushaf && el.mushaf.hidden) toast('النموذج جاهز. اختار سورة وابدأ.');
   } catch (e) {
     console.error(e);
     el.loadTxt.textContent = 'مش عارفين نحمّل النموذج. اتأكد من الإنترنت وحدّث الصفحة.';
@@ -210,7 +210,7 @@ function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'pr
 
 async function openPractice(n, idx) {
   if (state.riwayah === 'warsh') {
-    toast('التسميع بالصوت متاح برواية حفص حاليًا — فتحنالك المصحف بورش.');
+    toast('التسميع بالصوت برواية حفص فقط', 3500);
     await loadSurah(n);
     openMushaf(pageOfAyah(n, 0));
     return;
@@ -523,7 +523,9 @@ async function renderMushafPage(p) {
   state.page = p; saveJSON('tasmee.page.v1', p);
   const entries = state.pages[p - 1] || [];
   const juz = entries.length ? entries[0][2] : 1;
-  el.mJuz.textContent = 'الجزء ' + ar(juz) + ' · صفحة ' + ar(p);
+  state.juzBase = 'الجزء ' + ar(juz) + ' · صفحة ' + ar(p);
+  el.mJuz.classList.remove('flash');
+  el.mJuz.textContent = state.juzBase;
   el.mPos.textContent = ar(p) + ' / ٦٠٤';
   el.mPrev.disabled = p <= 1; el.mNext.disabled = p >= 604;
   el.mPrev.style.opacity = p <= 1 ? .4 : 1; el.mNext.style.opacity = p >= 604 ? .4 : 1;
@@ -812,10 +814,22 @@ window.addEventListener('offline', () => toast('أوفلاين — السور ا
 
 let toastT;
 function toast(msg, ms = 4000) {
-  const all = [el.noticeHome, el.noticePractice, el.noticeMushaf].filter(Boolean);
+  // a mushaf page must never be covered by a message: flash the header line instead
+  if (el.mushaf && !el.mushaf.hidden) {
+    if (!el.mJuz) return;
+    clearTimeout(toastT);
+    const base = state.juzBase || '';
+    el.mJuz.textContent = msg;
+    el.mJuz.classList.add('flash');
+    toastT = setTimeout(() => {
+      el.mJuz.textContent = state.juzBase || base;
+      el.mJuz.classList.remove('flash');
+    }, ms);
+    return;
+  }
+  const all = [el.noticeHome, el.noticePractice].filter(Boolean);
   let box = el.noticeHome;
   if (!el.practice.hidden) box = el.noticePractice;
-  else if (el.mushaf && !el.mushaf.hidden) box = el.noticeMushaf || el.noticePractice;
   all.forEach(b => { if (b !== box) b.hidden = true; });
   box.textContent = msg; box.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { box.hidden = true; }, ms);
