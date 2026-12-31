@@ -73,7 +73,7 @@ const el = {
   listenBtn: $('#listenBtn'), retryBtn: $('#retryBtn'), resultSlot: $('#resultSlot'),
   micBtn: $('#micBtn'), micHint: $('#micHint'), noticeHome: $('#noticeHome'), noticePractice: $('#noticePractice'),
   mushaf: $('#mushaf'), mContent: $('#mContent'), mJuz: $('#mJuz'), mBack: $('#mBack'), mGo: $('#mGo'),
-  mPrev: $('#mPrev'), mNext: $('#mNext'), mPos: $('#mPos'), mTapL: $('#mTapL'), mTapR: $('#mTapR'), mFrame: $('#mFrame'),
+  mPrev: $('#mPrev'), mNext: $('#mNext'), mPos: $('#mPos'), mTapL: $('#mTapL'), mTapR: $('#mTapR'), mTapC: $('#mTapC'), mFrame: $('#mFrame'),
   readSheet: $('#readSheet'), readSheetBody: $('#readSheetBody'), readSheetClose: $('#readSheetClose'),
   practiceBook: $('#practiceBook'), riwayatBtn: $('#riwayatBtn'), riwayatSheet: $('#riwayatSheet'),
   riwayatList: $('#riwayatList'), riwayatClose: $('#riwayatClose'),
@@ -490,16 +490,28 @@ async function renderMushafPage(p) {
   }
   el.mContent.innerHTML = '<div class="m-text" id="mText">' + html + '</div>' +
     '<div class="m-foot"><span class="m-pnum">' + ar(p) + '</span></div>';
-  fitPage();
+  scheduleFit();
+}
+function scheduleFit() {
+  requestAnimationFrame(() => {
+    fitPage();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitPage());
+    setTimeout(fitPage, 350);
+  });
 }
 function fitPage() {
   const t = document.getElementById('mText');
   if (!t) return;
-  let fs = 26;
+  const fits = () => t.scrollHeight <= t.clientHeight + 1;
+  // grow for short pages, shrink for dense ones, so every page fills like print
+  let fs = 18;
   t.style.fontSize = fs + 'px';
-  let guard = 0;
-  while (t.scrollHeight > t.clientHeight + 1 && fs > 13 && guard++ < 60) { fs -= 0.5; t.style.fontSize = fs + 'px'; }
+  void t.offsetHeight;
+  while (fs < 34 && fits()) { fs += 0.5; t.style.fontSize = fs + 'px'; }
+  while (!fits() && fs > 13) { fs -= 0.5; t.style.fontSize = fs + 'px'; }
+  if (!fits()) t.style.fontSize = Math.max(13, fs - 0.5) + 'px';
 }
+
 function turnPage(d) { renderMushafPage((state.page || 1) + d); }
 
 function stripTags(h) {
@@ -652,6 +664,7 @@ el.mBack.onclick = () => { show('home'); renderHome(); };
 el.mGo.onclick = () => { const e = (state.pages && state.pages[(state.page||1)-1]) || []; if (e.length) openPractice(e[0][0], e[0][1] - 1); };
 el.mPrev.onclick = () => turnPage(-1);
 el.mNext.onclick = () => turnPage(1);
+el.mTapC.onclick = () => { el.mushaf.classList.toggle('zen'); setTimeout(() => { if (!el.mushaf.hidden) fitPage(); }, 300); };
 el.mTapL.onclick = () => turnPage(1);
 el.mTapR.onclick = () => turnPage(-1);
 el.mContent.addEventListener('click', (ev) => {
@@ -666,6 +679,7 @@ el.mFrame.addEventListener('touchend', (e) => {
   if (Math.abs(dx) > 50) turnPage(dx > 0 ? -1 : 1);
   touchX = null;
 }, { passive: true });
+window.addEventListener('resize', () => { if (!el.mushaf.hidden) fitPage(); });
 window.addEventListener('keydown', (e) => {
   if (el.mushaf.hidden) return;
   if (e.key === 'ArrowLeft') turnPage(1);
