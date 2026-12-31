@@ -1,5 +1,6 @@
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js';
 import { norm, alignWords } from './qcore.js';
+import { computeTimes, fmt as fmtTime, METHODS, tzOffsetFor } from './prayer.js';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -59,7 +60,7 @@ const RECITERS = [
   { id: 'mahmoud_ali_al_banna_32kbps', name: 'محمود علي البنا', base: 'https://everyayah.com/data/mahmoud_ali_al_banna_32kbps/' }
 ];
 
-const K_PROG = 'tasmee.progress.v2', K_DAY = 'tasmee.today.v2', K_REC = 'tasmee.reciter.v1', K_LAST = 'tasmee.last.v1';
+const K_PROG = 'tasmee.progress.v2', K_DAY = 'tasmee.today.v2', K_REC = 'tasmee.reciter.v1', K_LAST = 'tasmee.last.v1', K_PLACE = 'tasmee.place.v1';
 
 const $ = (s) => document.querySelector(s);
 const el = {
@@ -73,7 +74,13 @@ const el = {
   micBtn: $('#micBtn'), micHint: $('#micHint'), noticeHome: $('#noticeHome'), noticePractice: $('#noticePractice'),
   read: $('#read'), readBody: $('#readBody'), readTitle: $('#readTitle'), readBack: $('#readBack'),
   readMic: $('#readMic'), readSheet: $('#readSheet'), readSheetBody: $('#readSheetBody'), readSheetClose: $('#readSheetClose'),
-  practiceBook: $('#practiceBook'),
+  practiceBook: $('#practiceBook'), riwayatBtn: $('#riwayatBtn'), riwayatSheet: $('#riwayatSheet'),
+  riwayatList: $('#riwayatList'), riwayatClose: $('#riwayatClose'),
+  prayerCard: $('#prayerCard'), pcName: $('#pcName'), pcNext: $('#pcNext'), pcTime: $('#pcTime'),
+  prayer: $('#prayer'), ptCity: $('#ptCity'), ptDate: $('#ptDate'), ptList: $('#ptList'), ptNote: $('#ptNote'),
+  prayerBack: $('#prayerBack'), prayerSettings: $('#prayerSettings'), prayerSheet: $('#prayerSheet'),
+  gpsBtn: $('#gpsBtn'), citySearch: $('#citySearch'), cityList: $('#cityList'), methodList: $('#methodList'),
+  prayerSheetClose: $('#prayerSheetClose'),
 };
 
 const state = { asr: null, ready: false, index: [], surahs: {}, meta: {}, surah: 1, idx: 0, busy: false, rec: null, hidden: false, tafsirId: 14 };
@@ -185,7 +192,7 @@ function renderResume() {
 }
 
 /* ---------- practice ---------- */
-function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'practice'; el.read.hidden = v !== 'read'; window.scrollTo(0, 0); }
+function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'practice'; el.read.hidden = v !== 'read'; if (el.prayer) el.prayer.hidden = v !== 'prayer'; window.scrollTo(0, 0); }
 
 async function openPractice(n, idx) {
   show('practice');
@@ -503,6 +510,109 @@ async function openReadSheet(n, i) {
   }
 }
 
+/* ---------- prayer times ---------- */
+const PRAYERS = [['fajr','الفجر'],['sunrise','الشروق'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
+let place = loadJSON(K_PLACE, { city: 'القاهرة', lat: 30.0444, lng: 31.2357, tz: 'Africa/Cairo', method: 'egypt' });
+let prayerTimer = null, cities = [];
+
+function todayTimes() {
+  const off = tzOffsetFor(new Date(), place.tz);
+  return computeTimes(new Date(), place.lat, place.lng, off, place.method);
+}
+function nextPrayer(times) {
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  for (const [k, label] of PRAYERS) {
+    const v = times[k];
+    if (v == null) continue;
+    if (v * 60 > mins) return { key: k, label, at: v };
+  }
+  return { key: 'fajr', label: 'الفجر', at: times.fajr, tomorrow: true };
+}
+function renderPrayerCard() {
+  if (!el.prayerCard) return;
+  el.prayerCard.hidden = false;
+  const t = todayTimes();
+  const n = nextPrayer(t);
+  el.pcName.textContent = 'مواقيت الصلاة · ' + place.city;
+  el.pcNext.textContent = 'باقي على ' + n.label;
+  el.pcTime.textContent = fmtTime(n.at);
+}
+function renderPrayerScreen() {
+  const t = todayTimes();
+  const n = nextPrayer(t);
+  el.ptCity.textContent = place.city;
+  const d = new Date();
+  el.ptDate.textContent = d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+  el.ptList.innerHTML = '';
+  for (const [k, label] of PRAYERS) {
+    const row = document.createElement('div');
+    row.className = 'pt-row' + (k === n.key ? ' now' : '');
+    row.innerHTML = '<span class="nm">' + label + '</span>' + (k === n.key ? '<span class="prog-chip">الجاية</span>' : '') +
+      '<span class="tm">' + fmtTime(t[k]) + '</span>';
+    el.ptList.appendChild(row);
+  }
+  el.ptNote.textContent = 'طريقة الحساب: ' + (METHODS[place.method] || METHODS.egypt).name +
+    ' · كل الحساب على جهازك من غير إنترنت. الأوقات تقريبية؛ اتأكد من مسجدك.';
+  clearInterval(prayerTimer);
+  prayerTimer = setInterval(() => { renderPrayerCard(); if (!el.prayer.hidden) renderPrayerScreen(); }, 60000);
+}
+async function loadCities() {
+  if (cities.length) return cities;
+  try { cities = await (await fetch('data/cities.json')).json(); } catch { cities = []; }
+  return cities;
+}
+async function openPrayer() {
+  show('prayer');
+  renderPrayerScreen();
+  await loadCities();
+}
+function renderCityList() {
+  const q = norm(el.citySearch.value || '');
+  el.cityList.innerHTML = '';
+  let n = 0;
+  for (const c of cities) {
+    if (q && !norm(c.n).includes(q)) continue;
+    n++;
+    const b = document.createElement('button');
+    b.style.cssText = 'text-align:right;padding:10px 13px;border-radius:12px;border:1px solid ' + (c.n === place.city ? '#0b3b2e' : '#e8e0cd') + ';background:' + (c.n === place.city ? '#eef3ee' : '#fff') + ';font-size:14px;font-family:inherit';
+    b.textContent = c.n;
+    b.onclick = () => { place = { ...place, city: c.n, lat: c.lat, lng: c.lng, tz: c.tz }; saveJSON(K_PLACE, place); renderCityList(); renderPrayerScreen(); renderPrayerCard(); };
+    el.cityList.appendChild(b);
+  }
+  if (!n) el.cityList.innerHTML = '<div style="font-size:13px;color:#6f7a72">مفيش نتايج</div>';
+}
+function renderMethodList() {
+  el.methodList.innerHTML = '';
+  for (const [id, m] of Object.entries(METHODS)) {
+    const b = document.createElement('button');
+    const on = id === place.method;
+    b.style.cssText = 'text-align:right;padding:10px 13px;border-radius:12px;border:1px solid ' + (on ? '#0b3b2e' : '#e8e0cd') + ';background:' + (on ? '#eef3ee' : '#fff') + ';font-size:14px;font-family:inherit';
+    b.textContent = (on ? '✓ ' : '') + m.name;
+    b.onclick = () => { place = { ...place, method: id }; saveJSON(K_PLACE, place); renderMethodList(); renderPrayerScreen(); renderPrayerCard(); };
+    el.methodList.appendChild(b);
+  }
+}
+
+/* ---------- riwayat ---------- */
+const RIWAYAT = [
+  ['حفص عن عاصم', 'أشهر رواية في مصر والشام ومصر والمشرق ومعظم المصاحف المطبوعة اليوم. وهي اللي التطبيق بيقرأ بيها.'],
+  ['شعبة عن عاصم', 'الراوية التانية للإمام عاصم، قريبة من حفص في الأصول وب تختلف في بعض الكلمات.'],
+  ['ورش عن نافع', 'رواية أهل المغرب العربي (المغرب والجزائر وتونس وليبيا) وأجزاء من غرب أفريقيا.'],
+  ['قالون عن نافع', 'الراوية التانية لنافع، مشهورة في ليبيا وتونس.'],
+  ['الدوري عن أبي عمرو', 'من روايات الإمام أبي عمرو البصري، مشهورة في السودان وأجزاء من غرب أفريقيا.'],
+  ['السوسي عن أبي عمرو', 'الراوية التانية لأبي عمرو.'],
+  ['هشام وابن ذكوان عن ابن عامر', 'رواية أهل الشام.'],
+  ['خلف وخلاد عن حمزة', 'من روايات الإمام حمزة.'],
+  ['أبو الحارث والدوري عن الكسائي', 'من روايات الإمام الكسائي.'],
+];
+function renderRiwayat() {
+  el.riwayatList.innerHTML = RIWAYAT.map(([n, d], i) =>
+    '<div style="background:' + (i === 0 ? '#eef3ee' : '#faf7ef') + ';border:1px solid ' + (i === 0 ? '#0b3b2e' : '#eee6d3') + ';border-radius:12px;padding:10px 12px">' +
+    '<div style="font-size:14.5px;font-weight:700;color:#0b3b2e">' + n + (i === 0 ? ' ✓' : '') + '</div>' +
+    '<div style="font-size:13px;line-height:1.9;color:#4b5563;margin-top:3px">' + d + '</div></div>').join('');
+}
+
 /* ---------- events ---------- */
 el.micBtn.onclick = toggleMic;
 el.practiceBook.onclick = () => { if (state.rec) state.rec.stop(); openReading(state.surah, state.idx); };
@@ -510,6 +620,30 @@ el.readBack.onclick = () => { show('home'); renderHome(); };
 el.readMic.onclick = () => openPractice(state.surah, state.idx);
 el.readSheetClose.onclick = () => { el.readSheet.style.display = 'none'; };
 el.readSheet.addEventListener('click', (e) => { if (e.target === el.readSheet) el.readSheet.style.display = 'none'; });
+if (el.riwayatBtn) el.riwayatBtn.onclick = () => { renderRiwayat(); el.riwayatSheet.style.display = 'flex'; };
+if (el.riwayatClose) el.riwayatClose.onclick = () => { el.riwayatSheet.style.display = 'none'; };
+if (el.riwayatSheet) el.riwayatSheet.addEventListener('click', (e) => { if (e.target === el.riwayatSheet) el.riwayatSheet.style.display = 'none'; });
+if (el.prayerCard) el.prayerCard.onclick = openPrayer;
+if (el.prayerBack) el.prayerBack.onclick = () => { show('home'); renderHome(); };
+if (el.prayerSettings) el.prayerSettings.onclick = async () => { await loadCities(); renderCityList(); renderMethodList(); el.prayerSheet.style.display = 'flex'; };
+if (el.prayerSheetClose) el.prayerSheetClose.onclick = () => { el.prayerSheet.style.display = 'none'; };
+if (el.citySearch) el.citySearch.oninput = renderCityList;
+if (el.gpsBtn) el.gpsBtn.onclick = () => {
+  if (!navigator.geolocation) { toast('الجهاز مش بيدعم تحديد الموقع.'); return; }
+  el.gpsBtn.textContent = 'بنحدد موقعك…';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || place.tz;
+      place = { ...place, city: 'موقعي الحالي', lat: +pos.coords.latitude.toFixed(4), lng: +pos.coords.longitude.toFixed(4), tz };
+      saveJSON(K_PLACE, place);
+      el.gpsBtn.textContent = '📍 استخدم موقعي الحالي (GPS)';
+      renderCityList(); renderPrayerScreen(); renderPrayerCard();
+      toast('اتحدد موقعك: ' + place.lat + ', ' + place.lng);
+    },
+    () => { el.gpsBtn.textContent = '📍 استخدم موقعي الحالي (GPS)'; toast('مقدرناش نحدد موقعك. اختار مدينة من القايمة.'); },
+    { timeout: 10000 }
+  );
+};
 el.backBtn.onclick = () => { if (state.rec) state.rec.stop(); show('home'); renderHome(); };
 el.startBtn.onclick = () => { const n = last ? last.s : 1; openPractice(n, last ? last.i : 0); };
 el.demoBtn.onclick = runDemo;
@@ -540,6 +674,7 @@ function toast(msg, ms = 4000) {
 /* ---------- boot ---------- */
 el.loadbar.classList.add('show');
 loadIndex().then(() => renderHome()).catch(() => { el.listTitle.textContent = 'مش عارفين نحمّل قايمة السور'; });
+try { renderPrayerCard(); } catch (e) { console.error(e); }
 loadModel();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__app = { state, analyze, openPractice, toggleMic, progress: () => progress, reciter: () => reciter };

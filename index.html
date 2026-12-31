@@ -162,6 +162,23 @@
   .rsTaf{border-top:1px dashed #e7e0cf;padding-top:10px}
   .rsTafHead{font-size:13.5px;font-weight:700;color:var(--green);margin-bottom:6px}
   .rsTafBody{font-size:14.5px;line-height:2;color:#333;max-height:44vh;overflow:auto;white-space:pre-wrap}
+  /* ---- prayer times ---- */
+  .prayer-card{margin:14px 16px 0;background:#fff;border:1px solid #eee6d3;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(23,34,29,.05);width:calc(100% - 32px);text-align:right}
+  .prayer-card .ic{width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:#eef3ee;display:grid;place-items:center}
+  .prayer-card .ic svg{width:22px;height:22px;fill:var(--green)}
+  .prayer-card b{display:block;font-size:15.5px}
+  .prayer-card span{font-size:12.5px;color:var(--muted)}
+  .prayer-card .next{margin-inline-start:auto;text-align:left;font-size:13px;color:var(--green);font-weight:700}
+  .pt-list{padding:10px 16px 120px;display:grid;gap:8px}
+  .pt-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #eee6d3;border-radius:16px;padding:14px 16px}
+  .pt-row.now{border-color:var(--green);background:#eef5ee;box-shadow:0 4px 14px rgba(11,59,46,.08)}
+  .pt-row .nm{font-size:16px}
+  .pt-row .tm{margin-inline-start:auto;font-size:19px;font-weight:700;color:var(--green);font-variant-numeric:tabular-nums}
+  .pt-head{padding:calc(12px + env(safe-area-inset-top)) 16px 4px;display:flex;align-items:center;gap:10px}
+  .pt-city{flex:1;text-align:center}
+  .pt-city b{display:block;font-size:17px;color:var(--green)}
+  .pt-city span{font-size:12.5px;color:var(--muted)}
+  .pt-note{margin:6px 16px 0;font-size:12px;color:var(--muted);line-height:1.8;text-align:center}
   .notice{margin:10px 16px 0;background:#17221d;color:#fff;border-radius:14px;padding:11px 14px;font-size:13.5px;line-height:1.7;text-align:center;animation:drop .22s ease-out}
   .notice[hidden]{display:none !important}
   @keyframes drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
@@ -199,6 +216,12 @@
   </div>
 
   <button class="resume" id="resumeBtn" hidden></button>
+
+  <button class="prayer-card" id="prayerCard" hidden>
+    <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 8 8 0 1 1 0-16 6 6 0 0 0 0-4Z"/><circle cx="17" cy="6" r="1.6"/></svg></span>
+    <span><b id="pcName">مواقيت الصلاة</b><span id="pcNext">—</span></span>
+    <span class="next" id="pcTime">—</span>
+  </button>
 
   <div class="search">
     <input id="searchInput" type="search" inputmode="search" placeholder="دوّر على سورة… (الكهف، يس، ٥٥)" aria-label="بحث عن سورة">
@@ -265,7 +288,35 @@
     <p style="font-size:12.5px;color:#6f7a72;line-height:1.9;margin-top:14px">
       الصوت بيتحمّل أول مرة لكل آية وبيتخزن على الجهاز، فبعد كده بيشتغل أوفلاين.
     </p>
+    <button id="riwayatBtn" style="width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1px solid #e8e0cd;background:#fff;color:#0b3b2e;font-size:14.5px;font-family:inherit">الروايات والقراءات — شرح مبسط</button>
     <button id="settingsClose" style="margin-top:14px;width:100%;padding:12px;border-radius:14px;border:0;background:#0b3b2e;color:#fff;font-size:15px">تمام</button>
+  </div>
+</div>
+
+<!-- ============ PRAYER TIMES ============ -->
+<section class="screen" id="prayer" hidden>
+  <div class="pt-head">
+    <button class="icon-btn" id="prayerBack" aria-label="رجوع">
+      <svg viewBox="0 0 24 24"><path d="M9.3 5.7 3 12l6.3 6.3 1.4-1.4L6.8 13H21v-2H6.8l3.9-3.9z"/></svg>
+    </button>
+    <div class="pt-city"><b id="ptCity">القاهرة</b><span id="ptDate">—</span></div>
+    <button class="icon-btn" id="prayerSettings" aria-label="الإعدادات">
+      <svg viewBox="0 0 24 24"><path d="M19.1 13a7 7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.6 3h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.1 11a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
+    </button>
+  </div>
+  <div class="pt-list" id="ptList"></div>
+  <div class="pt-note" id="ptNote">الحساب بيتعمل على جهازك من غير إنترنت. الأوقات تقريبية؛ اتأكد من مسجدك.</div>
+</section>
+
+<div class="sheet" id="prayerSheet" style="position:fixed;inset:0;background:rgba(12,20,16,.45);display:none;z-index:70;align-items:flex-end;justify-content:center">
+  <div class="panel" style="background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px 24px;max-height:88vh;overflow:auto">
+    <h2 style="margin:2px 0 10px;font-size:18px;color:#0b3b2e">مكانك وطريقة الحساب</h2>
+    <button id="gpsBtn" style="width:100%;padding:12px;border-radius:14px;border:1px solid #0b3b2e;background:#eef3ee;color:#0b3b2e;font-size:14.5px;margin-bottom:10px">📍 استخدم موقعي الحالي (GPS)</button>
+    <input id="citySearch" type="search" placeholder="دوّر على مدينة…" style="width:100%;margin-bottom:10px;background:#faf7ef;border:1px solid #e8e0cd;border-radius:12px;padding:11px 13px;font-size:14.5px;font-family:inherit">
+    <div id="cityList" style="display:grid;gap:6px;max-height:30vh;overflow:auto"></div>
+    <h3 style="margin:16px 0 8px;font-size:15px;color:#0b3b2e">طريقة الحساب</h3>
+    <div id="methodList" style="display:grid;gap:6px"></div>
+    <button id="prayerSheetClose" style="margin-top:14px;width:100%;padding:12px;border-radius:14px;border:0;background:#0b3b2e;color:#fff;font-size:15px">تمام</button>
   </div>
 </div>
 
@@ -282,6 +333,23 @@
   </div>
   <div class="read-body" id="readBody"></div>
 </section>
+
+<div class="sheet" id="riwayatSheet" style="position:fixed;inset:0;background:rgba(12,20,16,.45);display:none;z-index:80;align-items:flex-end;justify-content:center">
+  <div class="panel" style="background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px 24px;max-height:88vh;overflow:auto">
+    <h2 style="margin:2px 0 10px;font-size:18px;color:#0b3b2e">الروايات والقراءات</h2>
+    <p style="font-size:14.5px;line-height:2;color:#333">
+      القرآن ات نقل بالتواتر بصوت النبي ﷺ، وبعده نقله الصحابة والتابعين، وكل إمام من أئمة القراءة روى عنه راويان مشهوران.
+      الفرق بين الروايات في النطق وبعض الرسم، مش في المعنى ولا في عدد الآيات.
+      اللي في إيدينا في مصر والمشرق هي <b>حفص عن عاصم</b>، وده اللي التطبيق شغال بيه.
+    </p>
+    <div id="riwayatList" style="display:grid;gap:8px;margin-top:12px"></div>
+    <p style="font-size:12.5px;line-height:1.9;color:#8a6d1f;background:#fdf6e3;border-radius:12px;padding:10px 12px;margin-top:14px">
+      <b>بصراحة:</b> التطبيق دلوقتي بيقرأ برواية حفص بس. نصوص ورش وقالون وباقي الروايات مش موجودة في مصدر مفتوح أقدر أتحقق من صحته وأستخدمه،
+      ومش هكتب نص قرآن من دماغي. أول ما يبقى فيه مصدر موثوق ومرخّص هضيفها.
+    </p>
+    <button id="riwayatClose" style="margin-top:14px;width:100%;padding:12px;border-radius:14px;border:0;background:#0b3b2e;color:#fff;font-size:15px">تمام</button>
+  </div>
+</div>
 
 <div class="sheet" id="readSheet" style="position:fixed;inset:0;background:rgba(12,20,16,.45);display:none;z-index:70;align-items:flex-end;justify-content:center">
   <div class="panel" style="background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px 24px;max-height:88vh;overflow:auto">

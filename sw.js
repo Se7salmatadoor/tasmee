@@ -1,5 +1,5 @@
-const CACHE = 'tasmee-v13';
-const SHELL = ['./', './index.html', './app.js', './qcore.js', './manifest.json', './icon-192.png', './icon-512.png',
+const CACHE = 'tasmee-v16';
+const SHELL = ['./', './index.html', './app.js', './qcore.js', './prayer.js', './manifest.json', './icon-192.png', './icon-512.png',
   './demo-mistake.mp3', './demo-clean.mp3', './data/index.json'];
 
 self.addEventListener('install', (e) => {
