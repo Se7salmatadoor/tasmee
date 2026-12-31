@@ -490,11 +490,14 @@ async function openReadSheet(n, i) {
       '<button class="btn-ghost" data-a="test">🎙 اختبر حفظك</button>' +
     '</div>' +
     '<div class="rsTaf">' +
-      '<div class="rsTafHead">' + (TAFSIRS[state.tafsirId] || 'تفسير') + '</div>' +
+      '<div class="rsTafPick">' + Object.entries(TAFSIRS).map(([id, nm]) =>
+        '<button class="tafChip' + (+id === state.tafsirId ? ' on' : '') + '" data-taf="' + id + '">' + nm.replace('تفسير ', '') + '</button>').join('') + '</div>' +
       '<div class="rsTafBody" id="rsTafBody">بنحمّل التفسير…</div>' +
     '</div>';
   el.readSheet.style.display = 'flex';
   el.readSheetBody.onclick = (ev) => {
+    const tf = ev.target.closest('button[data-taf]');
+    if (tf) { state.tafsirId = +tf.dataset.taf; openReadSheet(n, i); return; }
     const b = ev.target.closest('button[data-a]'); if (!b) return;
     if (b.dataset.a === 'play') { const a = new Audio(audioUrl(n, i)); a.onerror = () => toast('مفيش تسجيل للآية دي بالقارئ الحالي.'); a.play().catch(() => {}); }
     if (b.dataset.a === 'test') { el.readSheet.style.display = 'none'; openPractice(n, i); }
