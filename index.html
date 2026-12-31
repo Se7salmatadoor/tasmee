@@ -50,7 +50,7 @@
   .track>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#e0c274);transition:width .3s}
 
   .section-title{padding:20px 22px 8px;font-size:13px;color:var(--muted);letter-spacing:.2px}
-  .surah-list{padding:0 14px 130px;display:grid;gap:10px}
+  .surah-list{padding:0 14px 130px;display:grid;gap:9px}
   .surah{
     display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid #eee6d3;border-radius:var(--r);
     padding:15px 16px;box-shadow:0 2px 12px rgba(23,34,29,.05);transition:transform .15s, box-shadow .15s;
@@ -61,12 +61,28 @@
   .ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
   .ring .num{font-size:13px;font-weight:700;color:var(--green)}
   .surah .meta{flex:1;min-width:0}
-  .surah .meta h3{margin:0;font-size:18px;font-weight:700}
+  .surah .meta h3{margin:0;font-size:16.5px;font-weight:700}
   .surah .meta span{font-size:12.5px;color:var(--muted)}
   .surah .go{width:38px;height:38px;border-radius:50%;background:var(--green);display:grid;place-items:center;flex:0 0 38px}
   .surah .go svg{width:16px;height:16px;fill:#fff;transform:scaleX(-1)}
   .surah.done .go{background:var(--gold)}
 
+  .search{margin:12px 16px 0;display:flex;gap:8px;align-items:center}
+  .search input{
+    flex:1;background:#fff;border:1px solid #e8e0cd;border-radius:14px;padding:12px 14px;font-size:15px;
+    font-family:inherit;color:var(--ink);outline:none
+  }
+  .search input:focus{border-color:var(--green-3)}
+  .search .icon-btn{flex:0 0 44px;height:44px;width:44px}
+  .resume{
+    margin:14px 16px 0;background:linear-gradient(160deg,var(--green-3),var(--green));color:#fff;border-radius:18px;
+    padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 20px rgba(11,59,46,.18);width:calc(100% - 32px);text-align:right
+  }
+  .resume b{display:block;font-size:16px}
+  .resume span{font-size:12.5px;opacity:.85}
+  .resume .arrow{margin-inline-start:auto;font-size:20px}
+  .snum{width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:#eef3ee;color:var(--green);display:grid;place-items:center;font-size:13px;font-weight:700}
+  .prog-chip{font-size:11.5px;color:#8a6d1f;background:#fdf6e3;border-radius:8px;padding:2px 7px;white-space:nowrap}
   .limits{margin:6px 20px 0;padding:14px 16px;border-radius:16px;background:#fbf7ec;border:1px dashed #e4d9bd;font-size:12.5px;line-height:1.9;color:#6b6350}
 
   .fab-bar{position:fixed;inset-inline:0;bottom:0;padding:12px 16px calc(12px + var(--safe-b));
@@ -149,8 +165,11 @@
   <div class="home-top">
     <div class="brand">
       <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg></div>
-      <div><h1>تسميع</h1><p>راجع حفظك بصوتك — على جهازك</p></div>
+      <div><h1>تسميع</h1><p>راجع حفظك بصوتك</p></div>
       <div class="streak"><svg viewBox="0 0 24 24" width="13" height="13" fill="#c8a24a"><path d="M12 2s4 4.5 4 8a4 4 0 0 1-8 0c0-1 .3-2 .8-2.8C7.1 9 6 11.3 6 14a6 6 0 0 0 12 0c0-5-6-12-6-12Z"/></svg><span id="todayCount">٠</span> النهاردة</div>
+      <button class="icon-btn" id="settingsBtn" aria-label="الإعدادات" style="margin-inline-start:8px">
+        <svg viewBox="0 0 24 24"><path d="M19.1 13a7 7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.6 3h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.1 11a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
+      </button>
     </div>
   </div>
 
@@ -161,7 +180,13 @@
     <div class="track"><i id="loadProg"></i></div>
   </div>
 
-  <div class="section-title">اختار سورة وابدأ</div>
+  <button class="resume" id="resumeBtn" hidden></button>
+
+  <div class="search">
+    <input id="searchInput" type="search" inputmode="search" placeholder="دوّر على سورة… (الكهف، يس، ٥٥)" aria-label="بحث عن سورة">
+  </div>
+
+  <div class="section-title" id="listTitle">كل السور — ١١٤</div>
   <div class="surah-list" id="surahList"></div>
 
   <div class="limits">
@@ -210,7 +235,19 @@
 </section>
 
 
-<script src="data.js"></script>
+<div class="sheet" id="settings" style="position:fixed;inset:0;background:rgba(12,20,16,.45);display:none;z-index:60;align-items:flex-end;justify-content:center">
+  <div class="panel" style="background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px 26px;max-height:86vh;overflow:auto">
+    <h2 style="margin:2px 0 10px;font-size:18px;color:#0b3b2e">الإعدادات</h2>
+    <p style="font-size:14px;color:#6f7a72;margin:0 0 8px">القارئ اللي بتسمعه وتقارن بيه <span id="reciterCount" style="color:#8a6d1f"></span></p>
+    <input id="reciterSearch" type="search" placeholder="دوّر على قارئ…" style="width:100%;margin-bottom:10px;background:#faf7ef;border:1px solid #e8e0cd;border-radius:12px;padding:11px 13px;font-size:14.5px;font-family:inherit;outline:none">
+    <div id="reciterList" style="display:grid;gap:8px"></div>
+    <p style="font-size:12.5px;color:#6f7a72;line-height:1.9;margin-top:14px">
+      الصوت بيتحمّل أول مرة لكل آية وبيتخزن على الجهاز، فبعد كده بيشتغل أوفلاين.
+    </p>
+    <button id="settingsClose" style="margin-top:14px;width:100%;padding:12px;border-radius:14px;border:0;background:#0b3b2e;color:#fff;font-size:15px">تمام</button>
+  </div>
+</div>
+
 <script type="module" src="app.js"></script>
 </body>
 </html>
