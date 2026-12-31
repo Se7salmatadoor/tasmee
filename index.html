@@ -165,6 +165,35 @@
   .tafChip.on{background:#eef3ee;border-color:#0b3b2e;font-weight:700}
   .rsTafHead{font-size:13.5px;font-weight:700;color:var(--green);margin-bottom:6px}
   .rsTafBody{font-size:14.5px;line-height:2;color:#333;max-height:44vh;overflow:auto;white-space:pre-wrap}
+  /* ---- mushaf (paged) ---- */
+  @font-face{font-family:'AmiriQuran';src:url('fonts/amiri-quran.woff2') format('woff2');font-display:swap}
+  .mushaf{background:#0f2a22;min-height:100dvh;display:flex;flex-direction:column}
+  .m-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 6px;color:#e8e2cf}
+  .m-top .icon-btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15)}
+  .m-top .icon-btn svg{fill:#e8e2cf}
+  .m-juz{flex:1;text-align:center;font-size:13px;letter-spacing:.3px;opacity:.9}
+  .m-page{flex:1;padding:6px 12px 0;display:flex}
+  .m-frame{
+    flex:1;background:linear-gradient(180deg,#fdf8e9,#f7efd9);border-radius:10px;position:relative;
+    padding:16px 18px 12px;display:flex;flex-direction:column;
+    box-shadow:0 12px 34px rgba(0,0,0,.35), inset 0 0 0 1px #d9c48a, inset 0 0 0 5px #fdf8e9, inset 0 0 0 6px #c9a227;
+    min-height:0
+  }
+  .m-surah{text-align:center;font-size:15px;color:#7a5b12;border:1px solid #d9c48a;border-radius:8px;padding:5px 10px;margin:2px 0 8px;background:#fbf3dc;letter-spacing:.4px}
+  .m-basmala{text-align:center;font-family:'AmiriQuran',serif;font-size:20px;color:#1b2620;margin:2px 0 8px}
+  .m-text{flex:1;min-height:0;overflow:hidden;font-family:'AmiriQuran',serif;font-size:24px;line-height:1.95;text-align:justify;text-align-last:center;color:#12201a}
+  .m-text .w{background:none!important;color:inherit!important;font-weight:inherit!important;text-decoration:none!important;padding:0}
+  .m-ay{display:inline}
+  .m-num{display:inline-grid;place-items:center;min-width:26px;height:26px;margin:0 3px;border-radius:50%;
+    border:1px solid #c9a227;color:#7a5b12;font-size:11.5px;font-family:system-ui,sans-serif;background:#fbf3dc;vertical-align:middle}
+  .m-foot{display:flex;align-items:center;gap:10px;margin-top:8px;color:#7a5b12;font-size:12px}
+  .m-foot::before,.m-foot::after{content:"";flex:1;height:1px;background:#dcc994}
+  .m-pnum{min-width:44px;text-align:center;border:1px solid #c9a227;border-radius:20px;padding:2px 8px;background:#fbf3dc}
+  .m-nav{display:flex;align-items:center;gap:10px;padding:10px 16px calc(12px + env(safe-area-inset-b));color:#e8e2cf}
+  .m-nav button{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#e8e2cf;border-radius:12px;padding:10px;font-size:14px}
+  .m-nav .pos{flex:0 0 auto;font-size:12.5px;opacity:.8;min-width:80px;text-align:center}
+  .m-tap{position:absolute;top:0;bottom:0;width:28%;z-index:2}
+  .m-tap.l{left:0} .m-tap.r{right:0}
   /* ---- prayer times ---- */
   .prayer-card{margin:14px 16px 0;background:#fff;border:1px solid #eee6d3;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(23,34,29,.05);width:calc(100% - 32px);text-align:right}
   .prayer-card .ic{width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:#eef3ee;display:grid;place-items:center}
@@ -295,6 +324,58 @@
     <button id="settingsClose" style="margin-top:14px;width:100%;padding:12px;border-radius:14px;border:0;background:#0b3b2e;color:#fff;font-size:15px">تمام</button>
   </div>
 </div>
+
+<!-- ============ PRAYER TIMES ============ -->
+<section class="screen" id="prayer" hidden>
+  <div class="pt-head">
+    <button class="icon-btn" id="prayerBack" aria-label="رجوع">
+      <svg viewBox="0 0 24 24"><path d="M9.3 5.7 3 12l6.3 6.3 1.4-1.4L6.8 13H21v-2H6.8l3.9-3.9z"/></svg>
+    </button>
+    <div class="pt-city"><b id="ptCity">القاهرة</b><span id="ptDate">—</span></div>
+    <button class="icon-btn" id="prayerSettings" aria-label="الإعدادات">
+      <svg viewBox="0 0 24 24"><path d="M19.1 13a7 7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.6 3h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.1 11a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
+    </button>
+  </div>
+  <div class="pt-list" id="ptList"></div>
+  <div class="pt-note" id="ptNote">الحساب بيتعمل على جهازك من غير إنترنت. الأوقات تقريبية؛ اتأكد من مسجدك.</div>
+</section>
+
+<div class="sheet" id="prayerSheet" style="position:fixed;inset:0;background:rgba(12,20,16,.45);display:none;z-index:70;align-items:flex-end;justify-content:center">
+  <div class="panel" style="background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px 24px;max-height:88vh;overflow:auto">
+    <h2 style="margin:2px 0 10px;font-size:18px;color:#0b3b2e">مكانك وطريقة الحساب</h2>
+    <button id="gpsBtn" style="width:100%;padding:12px;border-radius:14px;border:1px solid #0b3b2e;background:#eef3ee;color:#0b3b2e;font-size:14.5px;margin-bottom:10px">📍 استخدم موقعي الحالي (GPS)</button>
+    <input id="citySearch" type="search" placeholder="دوّر على مدينة…" style="width:100%;margin-bottom:10px;background:#faf7ef;border:1px solid #e8e0cd;border-radius:12px;padding:11px 13px;font-size:14.5px;font-family:inherit">
+    <div id="cityList" style="display:grid;gap:6px;max-height:30vh;overflow:auto"></div>
+    <h3 style="margin:16px 0 8px;font-size:15px;color:#0b3b2e">طريقة الحساب</h3>
+    <div id="methodList" style="display:grid;gap:6px"></div>
+    <button id="prayerSheetClose" style="margin-top:14px;width:100%;padding:12px;border-radius:14px;border:0;background:#0b3b2e;color:#fff;font-size:15px">تمام</button>
+  </div>
+</div>
+
+<!-- ============ MUSHAF (paged) ============ -->
+<section class="screen mushaf" id="mushaf" hidden>
+  <div class="m-top">
+    <button class="icon-btn" id="mBack" aria-label="رجوع">
+      <svg viewBox="0 0 24 24"><path d="M9.3 5.7 3 12l6.3 6.3 1.4-1.4L6.8 13H21v-2H6.8l3.9-3.9z"/></svg>
+    </button>
+    <div class="m-juz" id="mJuz">الجزء الأول</div>
+    <button class="icon-btn" id="mGo" aria-label="انتقل لآية">
+      <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+    </button>
+  </div>
+  <div class="m-page">
+    <div class="m-frame" id="mFrame">
+      <div class="m-tap l" id="mTapL"></div>
+      <div class="m-tap r" id="mTapR"></div>
+      <div id="mContent" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+    </div>
+  </div>
+  <div class="m-nav">
+    <button id="mPrev">→ السابقة</button>
+    <div class="pos" id="mPos">١ / ٦٠٤</div>
+    <button id="mNext">التالية ←</button>
+  </div>
+</section>
 
 <!-- ============ PRAYER TIMES ============ -->
 <section class="screen" id="prayer" hidden>

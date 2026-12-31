@@ -72,8 +72,9 @@ const el = {
   pSurah: $('#pSurah'), pCount: $('#pCount'), pBar: $('#pBar'), ayahText: $('#ayahText'),
   listenBtn: $('#listenBtn'), retryBtn: $('#retryBtn'), resultSlot: $('#resultSlot'),
   micBtn: $('#micBtn'), micHint: $('#micHint'), noticeHome: $('#noticeHome'), noticePractice: $('#noticePractice'),
-  read: $('#read'), readBody: $('#readBody'), readTitle: $('#readTitle'), readBack: $('#readBack'),
-  readMic: $('#readMic'), readSheet: $('#readSheet'), readSheetBody: $('#readSheetBody'), readSheetClose: $('#readSheetClose'),
+  mushaf: $('#mushaf'), mContent: $('#mContent'), mJuz: $('#mJuz'), mBack: $('#mBack'), mGo: $('#mGo'),
+  mPrev: $('#mPrev'), mNext: $('#mNext'), mPos: $('#mPos'), mTapL: $('#mTapL'), mTapR: $('#mTapR'), mFrame: $('#mFrame'),
+  readSheet: $('#readSheet'), readSheetBody: $('#readSheetBody'), readSheetClose: $('#readSheetClose'),
   practiceBook: $('#practiceBook'), riwayatBtn: $('#riwayatBtn'), riwayatSheet: $('#riwayatSheet'),
   riwayatList: $('#riwayatList'), riwayatClose: $('#riwayatClose'),
   prayerCard: $('#prayerCard'), pcName: $('#pcName'), pcNext: $('#pcNext'), pcTime: $('#pcTime'),
@@ -83,7 +84,7 @@ const el = {
   prayerSheetClose: $('#prayerSheetClose'),
 };
 
-const state = { asr: null, ready: false, index: [], surahs: {}, meta: {}, surah: 1, idx: 0, busy: false, rec: null, hidden: false, tafsirId: 14 };
+const state = { asr: null, ready: false, index: [], surahs: {}, meta: {}, pages: null, page: 1, surah: 1, idx: 0, busy: false, rec: null, hidden: false, tafsirId: 14 };
 
 function loadJSON(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }
 function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
@@ -91,6 +92,7 @@ let progress = loadJSON(K_PROG, {});
 let today = loadJSON(K_DAY, { date: '', count: 0 });
 let reciter = loadJSON(K_REC, 'Husary_128kbps');
 let last = loadJSON(K_LAST, null);
+state.page = loadJSON('tasmee.page.v1', 1);
 
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 function bumpToday() {
@@ -192,7 +194,7 @@ function renderResume() {
 }
 
 /* ---------- practice ---------- */
-function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'practice'; el.read.hidden = v !== 'read'; if (el.prayer) el.prayer.hidden = v !== 'prayer'; window.scrollTo(0, 0); }
+function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'practice'; if (el.mushaf) el.mushaf.hidden = v !== 'mushaf'; if (el.prayer) el.prayer.hidden = v !== 'prayer'; window.scrollTo(0, 0); }
 
 async function openPractice(n, idx) {
   show('practice');
@@ -444,34 +446,61 @@ function renderReciters() {
   if (cnt) cnt.textContent = q ? 'نتايج: ' + ar(shown) : ar(RECITERS.length) + ' قارئ';
 }
 
-/* ---------- reading (mushaf) ---------- */
+/* ---------- mushaf (604 pages) ---------- */
 const TAFSIRS = { 14: 'تفسير ابن كثير', 15: 'تفسير الطبري', 90: 'تفسير القرطبي' };
+const BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
-async function openReading(n, idx) {
-  show('read');
-  el.readTitle.textContent = surahMeta(n) ? surahMeta(n).name : '';
-  el.readBody.innerHTML = '<div style="padding:30px;text-align:center;color:#6f7a72">لحظة…</div>';
-  try { await loadSurah(n); } catch { el.readBody.innerHTML = '<div style="padding:30px;text-align:center">مش عارفين نحمّل السورة</div>'; return; }
-  const words = state.surahs[n], meta = state.meta[n] || [];
-  let html = '', lastPage = 0, lastJuz = 0;
-  for (let i = 0; i < words.length; i++) {
-    const m = meta[i] || [0, 0, 0, 0];
-    if (m[1] && m[1] !== lastJuz) { lastJuz = m[1]; html += '<div class="mk juz">الجزء ' + ar(lastJuz) + '</div>'; }
-    if (m[0] && m[0] !== lastPage) { lastPage = m[0]; html += '<div class="mk">صفحة ' + ar(lastPage) + '</div>'; }
-    const sajda = m[3] ? ' <span class="sajda">۩</span>' : '';
-    html += '<p class="rah" data-i="' + i + '"><span class="rtext">' + words[i].join(' ') + '</span>' +
-            '<span class="aynum">' + ar(i + 1) + '</span>' + sajda + '</p>';
-  }
-  el.readBody.innerHTML = html;
-  el.readBody.onclick = (ev) => {
-    const p = ev.target.closest('.rah'); if (!p) return;
-    openReadSheet(n, +p.dataset.i);
-  };
-  if (idx != null) {
-    const t = el.readBody.querySelector('.rah[data-i="' + idx + '"]');
-    if (t) t.scrollIntoView({ block: 'center' });
-  } else window.scrollTo(0, 0);
+async function loadPages() {
+  if (state.pages) return state.pages;
+  const r = await fetch('data/pages.json');
+  state.pages = await r.json();
+  return state.pages;
 }
+function pageOfAyah(n, i) {
+  const m = state.meta[n] || [];
+  return (m[i] && m[i][0]) ? m[i][0] : 1;
+}
+async function openMushaf(page) {
+  show('mushaf');
+  try { await loadPages(); } catch { toast('مش عارفين نحمّل المصحف.'); return; }
+  renderMushafPage(page || state.page || 1);
+}
+async function renderMushafPage(p) {
+  p = Math.max(1, Math.min(604, p));
+  state.page = p; saveJSON('tasmee.page.v1', p);
+  const entries = state.pages[p - 1] || [];
+  const juz = entries.length ? entries[0][2] : 1;
+  el.mJuz.textContent = 'الجزء ' + ar(juz) + ' · صفحة ' + ar(p);
+  el.mPos.textContent = ar(p) + ' / ٦٠٤';
+  el.mPrev.disabled = p <= 1; el.mNext.disabled = p >= 604;
+  el.mPrev.style.opacity = p <= 1 ? .4 : 1; el.mNext.style.opacity = p >= 604 ? .4 : 1;
+  const needed = [...new Set(entries.map(e => e[0]))];
+  await Promise.all(needed.map(n => loadSurah(n).catch(() => {})));
+  let html = '', curS = 0;
+  for (const [sn, ay, , , sajda] of entries) {
+    if (sn !== curS) {
+      curS = sn;
+      const meta = surahMeta(sn);
+      html += '<div class="m-surah">سورة ' + (meta ? meta.name : '') + '</div>';
+      if (sn !== 1 && sn !== 9) html += '<div class="m-basmala">' + BASMALA + '</div>';
+    }
+    const words = (state.surahs[sn] || [])[ay - 1] || [];
+    html += '<span class="m-ay" data-s="' + sn + '" data-a="' + ay + '">' + words.join(' ') +
+            ' <span class="m-num">' + ar(ay) + '</span>' + (sajda ? ' <span class="sajda">۩</span>' : '') + ' </span>';
+  }
+  el.mContent.innerHTML = '<div class="m-text" id="mText">' + html + '</div>' +
+    '<div class="m-foot"><span class="m-pnum">' + ar(p) + '</span></div>';
+  fitPage();
+}
+function fitPage() {
+  const t = document.getElementById('mText');
+  if (!t) return;
+  let fs = 26;
+  t.style.fontSize = fs + 'px';
+  let guard = 0;
+  while (t.scrollHeight > t.clientHeight + 1 && fs > 13 && guard++ < 60) { fs -= 0.5; t.style.fontSize = fs + 'px'; }
+}
+function turnPage(d) { renderMushafPage((state.page || 1) + d); }
 
 function stripTags(h) {
   const d = document.createElement('div');
@@ -618,9 +647,30 @@ function renderRiwayat() {
 
 /* ---------- events ---------- */
 el.micBtn.onclick = toggleMic;
-el.practiceBook.onclick = () => { if (state.rec) state.rec.stop(); openReading(state.surah, state.idx); };
-el.readBack.onclick = () => { show('home'); renderHome(); };
-el.readMic.onclick = () => openPractice(state.surah, state.idx);
+el.practiceBook.onclick = async () => { if (state.rec) state.rec.stop(); await loadSurah(state.surah); openMushaf(pageOfAyah(state.surah, state.idx)); };
+el.mBack.onclick = () => { show('home'); renderHome(); };
+el.mGo.onclick = () => { const e = (state.pages && state.pages[(state.page||1)-1]) || []; if (e.length) openPractice(e[0][0], e[0][1] - 1); };
+el.mPrev.onclick = () => turnPage(-1);
+el.mNext.onclick = () => turnPage(1);
+el.mTapL.onclick = () => turnPage(1);
+el.mTapR.onclick = () => turnPage(-1);
+el.mContent.addEventListener('click', (ev) => {
+  const a = ev.target.closest('.m-ay'); if (!a) return;
+  openReadSheet(+a.dataset.s, +a.dataset.a - 1);
+});
+let touchX = null;
+el.mFrame.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+el.mFrame.addEventListener('touchend', (e) => {
+  if (touchX == null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  if (Math.abs(dx) > 50) turnPage(dx > 0 ? -1 : 1);
+  touchX = null;
+}, { passive: true });
+window.addEventListener('keydown', (e) => {
+  if (el.mushaf.hidden) return;
+  if (e.key === 'ArrowLeft') turnPage(1);
+  if (e.key === 'ArrowRight') turnPage(-1);
+});
 el.readSheetClose.onclick = () => { el.readSheet.style.display = 'none'; };
 el.readSheet.addEventListener('click', (e) => { if (e.target === el.readSheet) el.readSheet.style.display = 'none'; });
 if (el.riwayatBtn) el.riwayatBtn.onclick = () => { renderRiwayat(); el.riwayatSheet.style.display = 'flex'; };
@@ -680,4 +730,4 @@ loadIndex().then(() => renderHome()).catch(() => { el.listTitle.textContent = '�
 try { renderPrayerCard(); } catch (e) { console.error(e); }
 loadModel();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__app = { state, analyze, openPractice, toggleMic, progress: () => progress, reciter: () => reciter };
+window.__app = { state, analyze, openPractice, toggleMic, openMushaf, turnPage, progress: () => progress, reciter: () => reciter };
