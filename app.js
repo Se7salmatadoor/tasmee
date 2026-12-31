@@ -71,9 +71,12 @@ const el = {
   pSurah: $('#pSurah'), pCount: $('#pCount'), pBar: $('#pBar'), ayahText: $('#ayahText'),
   listenBtn: $('#listenBtn'), retryBtn: $('#retryBtn'), resultSlot: $('#resultSlot'),
   micBtn: $('#micBtn'), micHint: $('#micHint'), noticeHome: $('#noticeHome'), noticePractice: $('#noticePractice'),
+  read: $('#read'), readBody: $('#readBody'), readTitle: $('#readTitle'), readBack: $('#readBack'),
+  readMic: $('#readMic'), readSheet: $('#readSheet'), readSheetBody: $('#readSheetBody'), readSheetClose: $('#readSheetClose'),
+  practiceBook: $('#practiceBook'),
 };
 
-const state = { asr: null, ready: false, index: [], surahs: {}, surah: 1, idx: 0, busy: false, rec: null, hidden: false };
+const state = { asr: null, ready: false, index: [], surahs: {}, meta: {}, surah: 1, idx: 0, busy: false, rec: null, hidden: false, tafsirId: 14 };
 
 function loadJSON(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }
 function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
@@ -125,8 +128,10 @@ async function loadIndex() {
 async function loadSurah(n) {
   if (state.surahs[n]) return state.surahs[n];
   const r = await fetch('data/' + n + '.json');
-  state.surahs[n] = await r.json();
-  return state.surahs[n];
+  const d = await r.json();
+  state.surahs[n] = d.w;
+  state.meta[n] = d.m;
+  return d.w;
 }
 const surahMeta = (n) => state.index.find(s => s.n === n);
 const ayahsOf = (n) => state.surahs[n] || [];
@@ -180,7 +185,7 @@ function renderResume() {
 }
 
 /* ---------- practice ---------- */
-function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'practice'; window.scrollTo(0, 0); }
+function show(v) { el.home.hidden = v !== 'home'; el.practice.hidden = v !== 'practice'; el.read.hidden = v !== 'read'; window.scrollTo(0, 0); }
 
 async function openPractice(n, idx) {
   show('practice');
@@ -432,8 +437,79 @@ function renderReciters() {
   if (cnt) cnt.textContent = q ? 'نتايج: ' + ar(shown) : ar(RECITERS.length) + ' قارئ';
 }
 
+/* ---------- reading (mushaf) ---------- */
+const TAFSIRS = { 14: 'تفسير ابن كثير', 15: 'تفسير الطبري', 90: 'تفسير القرطبي' };
+
+async function openReading(n, idx) {
+  show('read');
+  el.readTitle.textContent = surahMeta(n) ? surahMeta(n).name : '';
+  el.readBody.innerHTML = '<div style="padding:30px;text-align:center;color:#6f7a72">لحظة…</div>';
+  try { await loadSurah(n); } catch { el.readBody.innerHTML = '<div style="padding:30px;text-align:center">مش عارفين نحمّل السورة</div>'; return; }
+  const words = state.surahs[n], meta = state.meta[n] || [];
+  let html = '', lastPage = 0, lastJuz = 0;
+  for (let i = 0; i < words.length; i++) {
+    const m = meta[i] || [0, 0, 0, 0];
+    if (m[1] && m[1] !== lastJuz) { lastJuz = m[1]; html += '<div class="mk juz">الجزء ' + ar(lastJuz) + '</div>'; }
+    if (m[0] && m[0] !== lastPage) { lastPage = m[0]; html += '<div class="mk">صفحة ' + ar(lastPage) + '</div>'; }
+    const sajda = m[3] ? ' <span class="sajda">۩</span>' : '';
+    html += '<p class="rah" data-i="' + i + '"><span class="rtext">' + words[i].join(' ') + '</span>' +
+            '<span class="aynum">' + ar(i + 1) + '</span>' + sajda + '</p>';
+  }
+  el.readBody.innerHTML = html;
+  el.readBody.onclick = (ev) => {
+    const p = ev.target.closest('.rah'); if (!p) return;
+    openReadSheet(n, +p.dataset.i);
+  };
+  if (idx != null) {
+    const t = el.readBody.querySelector('.rah[data-i="' + idx + '"]');
+    if (t) t.scrollIntoView({ block: 'center' });
+  } else window.scrollTo(0, 0);
+}
+
+function stripTags(h) {
+  const d = document.createElement('div');
+  d.innerHTML = h;
+  d.querySelectorAll('script,style').forEach(x => x.remove());
+  let t = d.innerText || d.textContent || '';
+  return t.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+async function openReadSheet(n, i) {
+  const words = state.surahs[n][i];
+  el.readSheetBody.innerHTML =
+    '<div class="rsAyah">' + words.join(' ') + ' <span class="aynum">' + ar(i + 1) + '</span></div>' +
+    '<div class="rsActs">' +
+      '<button class="btn-ghost" data-a="play">▶ اسمع</button>' +
+      '<button class="btn-ghost" data-a="test">🎙 اختبر حفظك</button>' +
+    '</div>' +
+    '<div class="rsTaf">' +
+      '<div class="rsTafHead">' + (TAFSIRS[state.tafsirId] || 'تفسير') + '</div>' +
+      '<div class="rsTafBody" id="rsTafBody">بنحمّل التفسير…</div>' +
+    '</div>';
+  el.readSheet.style.display = 'flex';
+  el.readSheetBody.onclick = (ev) => {
+    const b = ev.target.closest('button[data-a]'); if (!b) return;
+    if (b.dataset.a === 'play') { const a = new Audio(audioUrl(n, i)); a.onerror = () => toast('مفيش تسجيل للآية دي بالقارئ الحالي.'); a.play().catch(() => {}); }
+    if (b.dataset.a === 'test') { el.readSheet.style.display = 'none'; openPractice(n, i); }
+  };
+  const box = document.getElementById('rsTafBody');
+  try {
+    const r = await fetch('https://api.quran.com/api/v4/tafsirs/' + state.tafsirId + '/by_ayah/' + n + ':' + (i + 1));
+    const d = await r.json();
+    const txt = stripTags(d.tafsir.text || '');
+    box.textContent = txt || 'مفيش تفسير للآية دي في المصدر.';
+  } catch {
+    box.textContent = 'مش عارفين نحمّل التفسير. اتأكد من الإنترنت وجرّب تاني.';
+  }
+}
+
 /* ---------- events ---------- */
 el.micBtn.onclick = toggleMic;
+el.practiceBook.onclick = () => { if (state.rec) state.rec.stop(); openReading(state.surah, state.idx); };
+el.readBack.onclick = () => { show('home'); renderHome(); };
+el.readMic.onclick = () => openPractice(state.surah, state.idx);
+el.readSheetClose.onclick = () => { el.readSheet.style.display = 'none'; };
+el.readSheet.addEventListener('click', (e) => { if (e.target === el.readSheet) el.readSheet.style.display = 'none'; });
 el.backBtn.onclick = () => { if (state.rec) state.rec.stop(); show('home'); renderHome(); };
 el.startBtn.onclick = () => { const n = last ? last.s : 1; openPractice(n, last ? last.i : 0); };
 el.demoBtn.onclick = runDemo;

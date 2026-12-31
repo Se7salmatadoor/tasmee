@@ -144,6 +144,24 @@
   .mic-hint{font-size:13px;color:var(--muted);text-align:center;min-height:19px}
   .timer{font-variant-numeric:tabular-nums}
 
+  /* ---- mushaf reading ---- */
+  .read-top{padding:calc(12px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:center;gap:10px;position:sticky;top:0;background:linear-gradient(to bottom,var(--cream) 70%,rgba(247,242,231,0));z-index:10}
+  .read-title{flex:1;text-align:center;font-size:17px;font-weight:700;color:var(--green)}
+  .read-body{padding:4px 18px calc(60px + var(--safe-b));font-size:25px;line-height:2.35;text-align:justify;color:#1b2620}
+  .rah{margin:0 0 10px;display:block}
+  .rtext{white-space:normal}
+  .aynum{display:inline-grid;place-items:center;min-width:30px;height:30px;margin:0 4px;border-radius:50%;
+    border:1px solid #d9c48a;color:#8a6d1f;font-size:12.5px;background:#fdf8ea;vertical-align:middle}
+  .mk{text-align:center;font-size:12.5px;color:#8a6d1f;margin:14px 0;display:flex;align-items:center;gap:10px}
+  .mk::before,.mk::after{content:"";flex:1;height:1px;background:#e4d9bd}
+  .mk.juz{color:var(--green);font-weight:700}
+  .sajda{color:#8a6d1f;font-size:15px}
+  .rsAyah{font-size:24px;line-height:2.2;text-align:center;margin:2px 0 12px}
+  .rsActs{display:flex;gap:8px;margin-bottom:12px}
+  .rsActs button{flex:1;padding:11px;border-radius:13px;font-size:14px}
+  .rsTaf{border-top:1px dashed #e7e0cf;padding-top:10px}
+  .rsTafHead{font-size:13.5px;font-weight:700;color:var(--green);margin-bottom:6px}
+  .rsTafBody{font-size:14.5px;line-height:2;color:#333;max-height:44vh;overflow:auto;white-space:pre-wrap}
   .notice{margin:10px 16px 0;background:#17221d;color:#fff;border-radius:14px;padding:11px 14px;font-size:13.5px;line-height:1.7;text-align:center;animation:drop .22s ease-out}
   .notice[hidden]{display:none !important}
   @keyframes drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
@@ -207,6 +225,9 @@
         <svg viewBox="0 0 24 24"><path d="M9.3 5.7 3 12l6.3 6.3 1.4-1.4L6.8 13H21v-2H6.8l3.9-3.9z"/></svg>
       </button>
       <div class="p-title"><b id="pSurah">الفاتحة</b><span id="pCount">آية ١ من ٧</span></div>
+      <button class="icon-btn" id="practiceBook" aria-label="وضع القراءة">
+        <svg viewBox="0 0 24 24"><path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm0 18H6V4h1v9l2.5-1.5L12 13V4h6v16Z"/></svg>
+      </button>
       <button class="icon-btn" id="hideBtn" aria-label="إخفاء الآية">
         <svg viewBox="0 0 24 24" id="eyeIcon"><path d="M12 5c-5 0-9 4.5-9 7s4 7 9 7 9-4.5 9-7-4-7-9-7Zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
       </button>
@@ -245,6 +266,27 @@
       الصوت بيتحمّل أول مرة لكل آية وبيتخزن على الجهاز، فبعد كده بيشتغل أوفلاين.
     </p>
     <button id="settingsClose" style="margin-top:14px;width:100%;padding:12px;border-radius:14px;border:0;background:#0b3b2e;color:#fff;font-size:15px">تمام</button>
+  </div>
+</div>
+
+<!-- ============ READING (MUSHAF) ============ -->
+<section class="screen" id="read" hidden>
+  <div class="read-top">
+    <button class="icon-btn" id="readBack" aria-label="رجوع">
+      <svg viewBox="0 0 24 24"><path d="M9.3 5.7 3 12l6.3 6.3 1.4-1.4L6.8 13H21v-2H6.8l3.9-3.9z"/></svg>
+    </button>
+    <div class="read-title" id="readTitle">المصحف</div>
+    <button class="icon-btn" id="readMic" aria-label="اختبر حفظك">
+      <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+    </button>
+  </div>
+  <div class="read-body" id="readBody"></div>
+</section>
+
+<div class="sheet" id="readSheet" style="position:fixed;inset:0;background:rgba(12,20,16,.45);display:none;z-index:70;align-items:flex-end;justify-content:center">
+  <div class="panel" style="background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px 24px;max-height:88vh;overflow:auto">
+    <div id="readSheetBody"></div>
+    <button id="readSheetClose" style="margin-top:14px;width:100%;padding:12px;border-radius:14px;border:1px solid #e8e0cd;background:#fff;color:#0b3b2e;font-size:15px">إغلاق</button>
   </div>
 </div>
 
